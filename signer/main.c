@@ -405,7 +405,7 @@ int main(void)
 	*cpu_mon_last = TK1_RAM_BASE + TK1_RAM_SIZE;
 	*cpu_mon_ctrl = 1;
 
-	led_set(LED_BLUE);
+	led_indicate_busy(LED_BLUE);
 
 	if (*ver >= TKEY_VERSION_CASTOR) {
 #ifdef TKEY_DEBUG
@@ -423,10 +423,12 @@ int main(void)
 		debug_putinthex(state);
 		debug_lf();
 
+		led_indicate_idle();
 		if (read_command(&pkt.hdr, pkt.cmd) != 0) {
 			debug_puts("read_command returned != 0!\n");
 			state = STATE_FAILED;
 		}
+		led_indicate_busy(LED_BLUE);
 
 		switch (state) {
 		case STATE_STARTED:
