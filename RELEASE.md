@@ -18,6 +18,9 @@
   available on Castor and later; silently ignored on earlier TKey
   hardware.
 
+- Use the new standardized LED behaviour. Idle is static off, busy is
+  static on and waiting for user touch is flashing.
+
 **Note well**: This version CHANGES all the SSH keys!
 
 ## v1.0.2
