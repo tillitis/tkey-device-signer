@@ -9,6 +9,8 @@ authentication and by
 [tkey-sign](https://github.com/tillitis/tkey-sign-cli) for doing
 digital signatures of files.
 
+This device apps supports both Bellatrix and Castor versions of TKey.
+
 See [Release notes](RELEASE.md).
 
 ## Client Go package
@@ -27,14 +29,15 @@ The protocol state machine handling this protocol is documented in
 
 The protocol has the following requests and responses:
 
-| *command*               | *Function*                       | *FP length* | *code* | *data*            | *response*              |
-|-------------------------|----------------------------------|-------------|--------|-------------------|-------------------------|
-| `CMD_GET_PUBKEY`        | Get the public key               | 1 B         | 0x01   | none              | `RSP_GET_PUBKEY`        |
-| `CMD_SET_SIZE`          | Set size of message to be signed | 32 B        | 0x03   | size as 32 bit LE | `RSP_SET_SIZE`          |
-| `CMD_LOAD_DATA`         | Load a chunk of message          | 128 B       | 0x05   | 127 B null-padded | `RSP_LOAD_DATA`         |
-| `CMD_GET_SIG`           | Sign and get signature           | 1 B         | 0x07   | none              | `RSP_GET_SIG`           |
-| `CMD_GET_NAMEVERSION`   | Identify version of app          | 1 B         | 0x09   | none              | `RSP_GET_NAMEVERSION`   |
-| `CMD_GET_FIRMWARE_HASH` | Ask for digest of firmware       | 32 B        | 0x0b   | size as 32 bit LE | `RSP_GET_FIRMWARE_HASH` |
+| *command*               | *Function*                       | *FP length* | *code* | *data*              | *response*              |
+|-------------------------|----------------------------------|-------------|--------|---------------------|-------------------------|
+| `CMD_GET_PUBKEY`        | Get the public key               | 1 B         | 0x01   | none                | `RSP_GET_PUBKEY`        |
+| `CMD_SET_SIZE`          | Set size of message to be signed | 32 B        | 0x03   | size as 32 bit LE   | `RSP_SET_SIZE`          |
+| `CMD_LOAD_DATA`         | Load a chunk of message          | 128 B       | 0x05   | 127 B null-padded   | `RSP_LOAD_DATA`         |
+| `CMD_GET_SIG`           | Sign and get signature           | 1 B         | 0x07   | none                | `RSP_GET_SIG`           |
+| `CMD_GET_NAMEVERSION`   | Identify version of app          | 1 B         | 0x09   | none                | `RSP_GET_NAMEVERSION`   |
+| `CMD_GET_FIRMWARE_HASH` | Ask for digest of firmware       | 32 B        | 0x0b   | size as 32 bit LE   | `RSP_GET_FIRMWARE_HASH` |
+| `CMD_RESET`             | Reset TKey (Castor only)         | 128 B       | 0xfe   | 1 B reset type, 126 B next_app_data | none    |
 
 | *response*              | *FP length* | *code* | *data*                             |
 |-------------------------|-------------|--------|------------------------------------|
@@ -79,6 +82,9 @@ Typical use by a client application:
 **Please note**: The firmware detection mechanism is not by any means
 secure. If in doubt a user should always remove the TKey and insert it
 again before doing any operation.
+
+If a `CMD_RESET` request is sent to a Bellatrix, the command is simply
+ignored.
 
 ## Licenses and SPDX tags
 
@@ -138,14 +144,6 @@ different version. If so, either use the same version the release used
 or use podman.
 
 ### Building with Podman
-
-On Ubuntu 22.10, running
-
-```
-apt install podman rootlesskit slirp4netns
-```
-
-should be enough to get you a working Podman setup.
 
 You can then either:
 

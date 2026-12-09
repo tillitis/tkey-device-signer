@@ -11,6 +11,7 @@
 #include <tkey/lib.h>
 #include <tkey/platform.h>
 #include <tkey/proto.h>
+#include <tkey/syscall.h>
 #include <tkey/tk1_mem.h>
 #include <tkey/touch.h>
 
@@ -77,6 +78,21 @@ static void wipe_context(struct context *ctx)
 	ctx->left = 0;
 	ctx->message_size = 0;
 	ctx->msg_idx = 0;
+}
+// reset() hands the reset type and up to 126 bytes of data for the
+// next app in chain to firmware, which resets the TKey. This is the standard
+// behaviour that all Castor apps should implement.
+//
+// reset only returns if firmware rejects the reset parameters, which is an
+// error.
+void reset(uint32_t type, uint8_t next_app_data[126])
+{
+
+	struct reset rst = {0};
+	rst.type = type;
+	memcpy(rst.next_app_data, next_app_data, 126);
+
+	sys_reset(&rst, 126);
 }
 
 // started_commands() allows only these commands:
@@ -215,6 +231,25 @@ static enum state started_commands(enum state state, struct context *ctx,
 		state = STATE_LOADING;
 		break;
 	}
+
+	case CMD_RESET:
+		if (*ver >= TKEY_VERSION_CASTOR) {
+			if (pkt.hdr.len != 128) {
+				// No replies on a reset command
+				state = STATE_FAILED;
+				break;
+			}
+
+			uint8_t *p_next_app_data = pkt.cmd + 2;
+			reset(pkt.cmd[1], p_next_app_data);
+			// reset() only returns on an error, otherwise a reset
+			// has occurred. We don't care which error, we go to the
+			// failed state.
+			state = STATE_FAILED;
+		}
+		// Ignore reset, state unchanged.
+
+		break;
 
 	default:
 		debug_puts("Got unknown initial command: 0x");
