@@ -33,7 +33,7 @@ static volatile uint32_t *ver           = (volatile uint32_t *) TK1_MMIO_TK1_VER
 
 const uint8_t app_name0[4] = "tk1 ";
 const uint8_t app_name1[4] = "sign";
-const uint32_t app_version = 0x00000003;
+const uint32_t app_version = 0x00000004;
 
 enum status {
 	STATUS_OK,
