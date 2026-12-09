@@ -21,6 +21,8 @@
 - Use the new standardized LED behaviour. Idle is static off, busy is
   static on and waiting for user touch is flashing.
 
+- Device app version bumped to 4.
+
 **Note well**: This version CHANGES all the SSH keys!
 
 ## v1.0.2
