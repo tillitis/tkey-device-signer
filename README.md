@@ -29,24 +29,26 @@ The protocol state machine handling this protocol is documented in
 
 The protocol has the following requests and responses:
 
-| *command*               | *Function*                       | *FP length* | *code* | *data*              | *response*              |
-|-------------------------|----------------------------------|-------------|--------|---------------------|-------------------------|
-| `CMD_GET_PUBKEY`        | Get the public key               | 1 B         | 0x01   | none                | `RSP_GET_PUBKEY`        |
-| `CMD_SET_SIZE`          | Set size of message to be signed | 32 B        | 0x03   | size as 32 bit LE   | `RSP_SET_SIZE`          |
-| `CMD_LOAD_DATA`         | Load a chunk of message          | 128 B       | 0x05   | 127 B null-padded   | `RSP_LOAD_DATA`         |
-| `CMD_GET_SIG`           | Sign and get signature           | 1 B         | 0x07   | none                | `RSP_GET_SIG`           |
-| `CMD_GET_NAMEVERSION`   | Identify version of app          | 1 B         | 0x09   | none                | `RSP_GET_NAMEVERSION`   |
-| `CMD_GET_FIRMWARE_HASH` | Ask for digest of firmware       | 32 B        | 0x0b   | size as 32 bit LE   | `RSP_GET_FIRMWARE_HASH` |
-| `CMD_RESET`             | Reset TKey (Castor only)         | 128 B       | 0xfe   | 1 B reset type, 126 B next_app_data | none    |
+| *command*                        | *Function*                       | *FP length* | *code* | *data*              | *response*              |
+|----------------------------------|----------------------------------|-------------|--------|---------------------|-------------------------|
+| `CMD_GET_PUBKEY`                 | Get the public key               | 1 B         | 0x01   | none                | `RSP_GET_PUBKEY`        |
+| `CMD_SET_SIZE`                   | Set size of message to be signed | 32 B        | 0x03   | size as 32 bit LE   | `RSP_SET_SIZE`          |
+| `CMD_LOAD_DATA`                  | Load a chunk of message          | 128 B       | 0x05   | 127 B null-padded   | `RSP_LOAD_DATA`         |
+| `CMD_GET_SIG`                    | Sign and get signature           | 1 B         | 0x07   | none                | `RSP_GET_SIG`           |
+| `CMD_GET_NAMEVERSION_DEPRECATED` | Identify version of app          | 1 B         | 0x09   | none                | `RSP_GET_NAMEVERSION_DEPRECATED`   |
+| `CMD_GET_FIRMWARE_HASH`          | Ask for digest of firmware       | 32 B        | 0x0b   | size as 32 bit LE   | `RSP_GET_FIRMWARE_HASH` |
+| `CMD_GET_NAMEVERSION`            | Identify version of app          | 1 B         | 0xfd   | none                | `RSP_GET_NAMEVERSION`   |
+| `CMD_RESET`                      | Reset TKey (Castor only)         | 128 B       | 0xfe   | 1 B reset type, 126 B next_app_data | none    |
 
-| *response*              | *FP length* | *code* | *data*                             |
-|-------------------------|-------------|--------|------------------------------------|
-| `RSP_GET_PUBKEY`        | 128 B       | 0x02   | 32 byte ed25519 public key         |
-| `RSP_SET_SIZE`          | 4 B         | 0x04   | 1 byte status                      |
-| `RSP_LOAD_DATA`         | 4 B         | 0x06   | 1 byte status                      |
-| `RSP_GET_SIG`           | 128 B       | 0x08   | 64 byte signature                  |
-| `RSP_GET_NAMEVERSION`   | 32 B        | 0x0a   | 2 * 4 byte name, version 32 bit LE |
-| `RSP_GET_FIRMWARE_HASH` | 128 B       | 0x0c   | 1 byte status + 64 bytes digest    |
+| *response*                       | *FP length* | *code* | *data*                             |
+|----------------------------------|-------------|--------|------------------------------------|
+| `RSP_GET_PUBKEY`                 | 128 B       | 0x02   | 32 byte ed25519 public key         |
+| `RSP_SET_SIZE`                   | 4 B         | 0x04   | 1 byte status                      |
+| `RSP_LOAD_DATA`                  | 4 B         | 0x06   | 1 byte status                      |
+| `RSP_GET_SIG`                    | 128 B       | 0x08   | 64 byte signature                  |
+| `RSP_GET_NAMEVERSION_DEPRECATED` | 32 B        | 0x0a   | 2 * 4 byte name, version 32 bit LE |
+| `RSP_GET_FIRMWARE_HASH`          | 128 B       | 0x0c   | 1 byte status + 64 bytes digest    |
+| `RSP_GET_NAMEVERSION`            | 32 B        | 0xfd   | 2 * 4 byte app name, app version 32 bit LE, platform version 32 bit LE |
 
 | *status replies* | *code* |
 |------------------|--------|
@@ -57,6 +59,10 @@ It identifies itself with:
 
 - `name0`: "tk1  "
 - `name1`: "sign"
+
+`GET_NAME_VERSION` now uses the new standard command and response
+code, a `DEPRECATED`version is kept to keep backwards compatibility
+with client applications.
 
 Please note that `signer` also replies with a `NOK` Framing Protocol
 response status if the endpoint field in the FP header is meant for
