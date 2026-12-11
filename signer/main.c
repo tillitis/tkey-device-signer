@@ -9,6 +9,7 @@
 #include <tkey/io.h>
 #include <tkey/led.h>
 #include <tkey/lib.h>
+#include <tkey/name_version.h>
 #include <tkey/platform.h>
 #include <tkey/proto.h>
 #include <tkey/syscall.h>
@@ -31,9 +32,12 @@ static volatile uint32_t *ver           = (volatile uint32_t *) TK1_MMIO_TK1_VER
 #define TOUCH_TIMEOUT 30
 #define MAX_SIGN_SIZE 4096
 
-const uint8_t app_name0[4] = "tk1 ";
-const uint8_t app_name1[4] = "sign";
-const uint32_t app_version = 0x00000004;
+struct name_version name_version = {
+    .app_name0 = "tk1 ",
+    .app_name1 = "sign",
+    .app_version = 0x00000004,
+    /* .platform_version set in main() from *ver */
+};
 
 enum status {
 	STATUS_OK,
@@ -98,10 +102,12 @@ void reset(uint32_t type, uint8_t next_app_data[126])
 // started_commands() allows only these commands:
 //
 // - CMD_FW_PROBE
+// - CMD_GET_NAMEVERSION_DEPRECATED
 // - CMD_GET_NAMEVERSION
 // - CMD_GET_FIRMWARE_HASH
 // - CMD_GET_PUBKEY
 // - CMD_SET_SIZE
+// - CMD_RESET
 //
 // Anything else sent leads to state 'failed'.
 //
@@ -111,8 +117,6 @@ static enum state started_commands(enum state state, struct context *ctx,
 				   struct packet pkt)
 {
 	uint8_t rsp[CMDLEN_MAXBYTES] = {0}; // Response
-	size_t rsp_left =
-	    CMDLEN_MAXBYTES; // How many bytes left in response buf
 
 	debug_puts("started_commands, command: ");
 	debug_putinthex(pkt.cmd[0]);
@@ -125,6 +129,20 @@ static enum state started_commands(enum state state, struct context *ctx,
 		// State unchanged.
 		break;
 
+	case CMD_GET_NAMEVERSION_DEPRECATED:
+		debug_puts("CMD_GET_NAMEVERSION_DEPRECATED\n");
+		if (pkt.hdr.len != 1) {
+			// Bad length
+			state = STATE_FAILED;
+			break;
+		}
+
+		serialize_name_version(rsp, &name_version);
+		appreply(pkt.hdr, RSP_GET_NAMEVERSION_DEPRECATED, rsp);
+
+		// state unchanged
+		break;
+
 	case CMD_GET_NAMEVERSION:
 		debug_puts("CMD_GET_NAMEVERSION\n");
 		if (pkt.hdr.len != 1) {
@@ -133,14 +151,7 @@ static enum state started_commands(enum state state, struct context *ctx,
 			break;
 		}
 
-		memcpy_s(rsp, rsp_left, app_name0, sizeof(app_name0));
-		rsp_left -= sizeof(app_name0);
-
-		memcpy_s(&rsp[4], rsp_left, app_name1, sizeof(app_name1));
-		rsp_left -= sizeof(app_name1);
-
-		memcpy_s(&rsp[8], rsp_left, &app_version, sizeof(app_version));
-
+		serialize_name_version(rsp, &name_version);
 		appreply(pkt.hdr, RSP_GET_NAMEVERSION, rsp);
 
 		// state unchanged
@@ -414,6 +425,8 @@ int main(void)
 		config_endpoints(IO_CDC);
 #endif
 	}
+
+	memcpy(&name_version.platform_version, (const void *)ver, 4);
 
 	// Generate a public key from CDI
 	crypto_ed25519_key_pair(ctx.secret_key, ctx.pubkey, (uint8_t *)cdi);

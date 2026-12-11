@@ -23,6 +23,9 @@
 
 - Device app version bumped to 4.
 
+- Add new standard GET_NAMEVERSION command. Keep old to be backwards
+  compatible with client applications.
+
 **Note well**: This version CHANGES all the SSH keys!
 
 ## v1.0.2
