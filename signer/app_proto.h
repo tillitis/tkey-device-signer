@@ -23,11 +23,13 @@ enum appcmd {
 	CMD_GET_FIRMWARE_HASH = 0x0b,
 	RSP_GET_FIRMWARE_HASH = 0x0c,
 
-	CMD_FW_PROBE	    = 0xff,
+	CMD_RESET           = 0xfe,
+	CMD_FW_PROBE        = 0xff,
 };
 // clang-format on
 
 void appreply_nok(struct frame_header hdr);
 void appreply(struct frame_header hdr, enum appcmd rspcode, void *buf);
+int read_command(struct frame_header *hdr, uint8_t *cmd);
 
 #endif

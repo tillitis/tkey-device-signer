@@ -11,6 +11,18 @@
   the new functions, otherwise fall back to earlier behaviour without
   the USB Mode Protocol.
 
+- Update to tkey-libs with tag fw-9.
+
+- Add the standardized RESET command, resetting the TKey and
+  optionally passing 126 data bytes on to the next app in chain. Only
+  available on Castor and later; silently ignored on earlier TKey
+  hardware.
+
+- Use the new standardized LED behaviour. Idle is static off, busy is
+  static on and waiting for user touch is flashing.
+
+- Device app version bumped to 4.
+
 **Note well**: This version CHANGES all the SSH keys!
 
 ## v1.0.2

@@ -42,7 +42,7 @@ stateDiagram-v2
 
      [*] --> S1
 
-     S1 --> S1: GET_NAMEVERSION, GET_PUBKEY, GET_FIRMWARE_HASH
+     S1 --> S1: GET_NAMEVERSION, GET_PUBKEY, GET_FIRMWARE_HASH, RESET
      S1 --> S2: SET_SIZE
      S1 --> SE: Error
 
@@ -63,11 +63,19 @@ Commands allowed in state `started`:
 | `GET_NAMEVERSION`   | `started`    |
 | `GET_PUBKEY`        | `started`    |
 | `GET_FIRMWARE_HASH` | `started`    |
+| `RESET`             | Reset to fw  |
 | `SET_SIZE`          | `loading`    |
 
 In `started` we're ready to start a transaction with a client program.
 It can gather some information or start sending a message to be signed
 by setting the message size.
+
+`RESET` is a exception, it gets no response. On Castor and later, a
+reset request hands the reset type and the 126 following data bytes
+for the next app in the chain to firmware, which resets the TKey. If
+firmware refuses the reset  or if the request has a wrong length, we
+enter state `failed`. On TKey hardware older than Castor the command
+is silently ignored and we remain in state `started`.
 
 ### State: loading
 

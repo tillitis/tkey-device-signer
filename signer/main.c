@@ -3,16 +3,19 @@
 
 #include <monocypher/monocypher-ed25519.h>
 #include <stdbool.h>
+#include <string.h>
 #include <tkey/assert.h>
 #include <tkey/debug.h>
 #include <tkey/io.h>
 #include <tkey/led.h>
+#include <tkey/lib.h>
+#include <tkey/platform.h>
 #include <tkey/proto.h>
+#include <tkey/syscall.h>
 #include <tkey/tk1_mem.h>
 #include <tkey/touch.h>
 
 #include "app_proto.h"
-#include "platform.h"
 
 // clang-format off
 static volatile uint32_t *cdi           = (volatile uint32_t *) TK1_MMIO_TK1_CDI_FIRST;
@@ -21,7 +24,7 @@ static volatile uint32_t *cpu_mon_first = (volatile uint32_t *) TK1_MMIO_TK1_CPU
 static volatile uint32_t *cpu_mon_last  = (volatile uint32_t *) TK1_MMIO_TK1_CPU_MON_LAST;
 static volatile uint32_t *app_addr      = (volatile uint32_t *) TK1_MMIO_TK1_APP_ADDR;
 static volatile uint32_t *app_size      = (volatile uint32_t *) TK1_MMIO_TK1_APP_SIZE;
-static volatile uint32_t *ver		= (volatile uint32_t *) TK1_MMIO_TK1_VERSION;
+static volatile uint32_t *ver           = (volatile uint32_t *) TK1_MMIO_TK1_VERSION;
 // clang-format on
 
 // Touch timeout in seconds
@@ -30,7 +33,12 @@ static volatile uint32_t *ver		= (volatile uint32_t *) TK1_MMIO_TK1_VERSION;
 
 const uint8_t app_name0[4] = "tk1 ";
 const uint8_t app_name1[4] = "sign";
-const uint32_t app_version = 0x00000003;
+const uint32_t app_version = 0x00000004;
+
+enum status {
+	STATUS_OK,
+	STATUS_BAD
+};
 
 enum state {
 	STATE_STARTED,
@@ -62,7 +70,6 @@ static enum state loading_commands(enum state state, struct context *ctx,
 				   struct packet pkt);
 static enum state signing_commands(enum state state, struct context *ctx,
 				   struct packet pkt);
-static int read_command(struct frame_header *hdr, uint8_t *cmd);
 static void wipe_context(struct context *ctx);
 
 static void wipe_context(struct context *ctx)
@@ -71,6 +78,21 @@ static void wipe_context(struct context *ctx)
 	ctx->left = 0;
 	ctx->message_size = 0;
 	ctx->msg_idx = 0;
+}
+// reset() hands the reset type and up to 126 bytes of data for the
+// next app in chain to firmware, which resets the TKey. This is the standard
+// behaviour that all Castor apps should implement.
+//
+// reset only returns if firmware rejects the reset parameters, which is an
+// error.
+void reset(uint32_t type, uint8_t next_app_data[126])
+{
+
+	struct reset rst = {0};
+	rst.type = type;
+	memcpy(rst.next_app_data, next_app_data, 126);
+
+	sys_reset(&rst, 126);
 }
 
 // started_commands() allows only these commands:
@@ -209,6 +231,25 @@ static enum state started_commands(enum state state, struct context *ctx,
 		state = STATE_LOADING;
 		break;
 	}
+
+	case CMD_RESET:
+		if (*ver >= TKEY_VERSION_CASTOR) {
+			if (pkt.hdr.len != 128) {
+				// No replies on a reset command
+				state = STATE_FAILED;
+				break;
+			}
+
+			uint8_t *p_next_app_data = pkt.cmd + 2;
+			reset(pkt.cmd[1], p_next_app_data);
+			// reset() only returns on an error, otherwise a reset
+			// has occurred. We don't care which error, we go to the
+			// failed state.
+			state = STATE_FAILED;
+		}
+		// Ignore reset, state unchanged.
+
+		break;
 
 	default:
 		debug_puts("Got unknown initial command: 0x");
@@ -353,93 +394,6 @@ static enum state signing_commands(enum state state, struct context *ctx,
 	return state;
 }
 
-// read_command takes a frame header and a command to fill in after
-// parsing. It returns 0 on success.
-static int read_command(struct frame_header *hdr, uint8_t *cmd)
-{
-	uint8_t in = 0;
-	uint8_t available = 0;
-	enum ioend endpoint = IO_NONE;
-
-	memset(hdr, 0, sizeof(struct frame_header));
-	memset(cmd, 0, CMDLEN_MAXBYTES);
-
-	if (*ver >= CASTORVERSION) {
-		if (readselect(IO_CDC, &endpoint, &available) < 0) {
-			debug_puts("readselect errror");
-			return -1;
-		}
-
-		if (read(IO_CDC, &in, 1, 1) < 0) {
-			return -1;
-		}
-	} else {
-		if (uart_read(&in, 1, 1) < 0) {
-			return -1;
-		}
-	}
-
-	if (parseframe(in, hdr) == -1) {
-		debug_puts("Couldn't parse header\n");
-		return -1;
-	}
-
-	if (*ver >= CASTORVERSION) {
-		for (uint8_t n = 0; n < hdr->len;) {
-			if (readselect(IO_CDC, &endpoint, &available) < 0) {
-				debug_puts("readselect errror");
-				return -1;
-			}
-
-			// Read as much as is available of what we expect from
-			// the frame.
-			available = available > hdr->len ? hdr->len : available;
-
-			debug_puts("reading ");
-			debug_putinthex(available);
-			debug_lf();
-
-			int nbytes = read(IO_CDC, &cmd[n], CMDLEN_MAXBYTES - n,
-					  available);
-			if (nbytes < 0) {
-				debug_puts("read: buffer overrun\n");
-
-				return -1;
-			}
-
-			n += nbytes;
-		}
-	} else {
-		if (uart_read(cmd, CMDLEN_MAXBYTES, hdr->len) < 0) {
-			return -1;
-		}
-	}
-
-	// Well-behaved apps are supposed to check for a client
-	// attempting to probe for firmware. In that case destination
-	// is firmware and we just reply NOK, discarding all bytes
-	// already read.
-	if (hdr->endpoint == DST_FW) {
-		appreply_nok(*hdr);
-		debug_puts("Responded NOK to message meant for fw\n");
-		cmd[0] = CMD_FW_PROBE;
-
-		return 0;
-	}
-
-	// Is it for us? If not, return error after having discarded
-	// all bytes.
-	if (hdr->endpoint != DST_SW) {
-		debug_puts("Message not meant for app. endpoint was 0x");
-		debug_puthex(hdr->endpoint);
-		debug_lf();
-
-		return -1;
-	}
-
-	return 0;
-}
-
 int main(void)
 {
 	struct context ctx = {0};
@@ -451,9 +405,9 @@ int main(void)
 	*cpu_mon_last = TK1_RAM_BASE + TK1_RAM_SIZE;
 	*cpu_mon_ctrl = 1;
 
-	led_set(LED_BLUE);
+	led_indicate_busy(LED_BLUE);
 
-	if (*ver >= CASTORVERSION) {
+	if (*ver >= TKEY_VERSION_CASTOR) {
 #ifdef TKEY_DEBUG
 		config_endpoints(IO_CDC | IO_DEBUG);
 #else
@@ -469,10 +423,12 @@ int main(void)
 		debug_putinthex(state);
 		debug_lf();
 
+		led_indicate_idle();
 		if (read_command(&pkt.hdr, pkt.cmd) != 0) {
 			debug_puts("read_command returned != 0!\n");
 			state = STATE_FAILED;
 		}
+		led_indicate_busy(LED_BLUE);
 
 		switch (state) {
 		case STATE_STARTED:
