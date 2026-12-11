@@ -11,6 +11,8 @@
   the new functions, otherwise fall back to earlier behaviour without
   the USB Mode Protocol.
 
+- Update to tkey-libs with tag fw-9.
+
 **Note well**: This version CHANGES all the SSH keys!
 
 ## v1.0.2
