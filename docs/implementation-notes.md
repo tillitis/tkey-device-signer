@@ -77,6 +77,9 @@ firmware refuses the reset  or if the request has a wrong length, we
 enter state `failed`. On TKey hardware older than Castor the command
 is silently ignored and we remain in state `started`.
 
+`GET_NAMEVERSION_DEPRECATED` replicates the behaviour of
+`GET_NAME_VERSION` using a deprecated command code.
+
 ### State: loading
 
 Commands allowed in state `loading`:

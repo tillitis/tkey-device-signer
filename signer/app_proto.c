@@ -41,6 +41,7 @@ void appreply(struct frame_header hdr, enum appcmd rspcode, void *buf)
 		break;
 
 	case RSP_GET_NAMEVERSION:
+	case RSP_GET_NAMEVERSION_DEPRECATED:
 		nbytes = 32;
 		break;
 
