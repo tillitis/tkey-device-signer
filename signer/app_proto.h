@@ -23,7 +23,8 @@ enum appcmd {
 	CMD_GET_FIRMWARE_HASH = 0x0b,
 	RSP_GET_FIRMWARE_HASH = 0x0c,
 
-	CMD_FW_PROBE	    = 0xff,
+	CMD_RESET           = 0xfe,
+	CMD_FW_PROBE        = 0xff,
 };
 // clang-format on
 

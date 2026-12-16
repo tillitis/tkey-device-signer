@@ -15,6 +15,11 @@
 
 - Update tkey-builder to 5rc2.
 
+- Add the standardized RESET command, resetting the TKey and
+  optionally passing 126 data bytes on to the next app in chain. Only
+  available on Castor and later; silently ignored on earlier TKey
+  hardware.
+
 **Note well**: This version CHANGES all the SSH keys!
 
 ## v1.0.2
